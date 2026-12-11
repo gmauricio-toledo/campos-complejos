@@ -105,6 +105,8 @@
   .fila-presets, .preset-form { display: flex; gap: 6px; align-items: stretch; }
   .fila-presets select { flex: 1 1 auto; min-width: 0; }
   .preset-form { margin-top: 6px; }
+  .nota-ejemplo { margin: 8px 0 0; padding: 8px 10px; font-size: 13px; line-height: 1.5; color: var(--ink);
+    background: var(--accent-soft); border-left: 3px solid var(--accent); border-radius: 0; white-space: pre-line; }
   .preset-form input { flex: 1 1 auto; min-width: 0; font-family: var(--font-ui); }
   .secundario {
     flex: none; font: 500 13.5px var(--font-ui); color: var(--ink); background: var(--field);
@@ -167,6 +169,23 @@
   .acciones button:hover { border-color: var(--muted); }
   #aviso { font-size: 12.5px; color: var(--ok); min-width: 0; }
   .pista { margin: 6px 0 0; font-size: 12.5px; color: var(--muted); }
+  [hidden] { display: none !important; }
+  .cabeza-grafica { display: flex; justify-content: flex-end; margin: 0 0 6px; }
+  .cabeza-grafica .segmentado { margin-top: 0; }
+  #lienzo3d { display: block; width: 100%; touch-action: none; cursor: grab; border-radius: 4px; }
+  #lienzo3d.arrastrando { cursor: grabbing; }
+  .leyenda-toro { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .barra-color { display: inline-flex; align-items: center; gap: 6px; }
+  .barra-color .num { font: 12px var(--font-mono); }
+  .barra-color .grad { width: 130px; height: 10px; border: 1px solid var(--line);
+    background: linear-gradient(90deg, #440154, #482878, #3e4989, #31688e, #26828e, #1f9e89, #35b779, #6ece58, #b5de2b, #fde725); }
+  .ciclo { display: inline-block; width: 20px; margin-right: 6px; vertical-align: middle; border-top: 3px solid #1D9E75; }
+  .ciclo.b { border-top: 3px dashed #7F77DD; }
+  .marca { display: inline-flex; align-items: center; gap: 6px; }
+  .punto { width: 10px; height: 10px; border-radius: 50%; }
+  .punto.cero { background: #1f6e4e; }
+  .punto.polo { background: #a3202e; }
+  .nota { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
 
   @media (max-width: 880px) {
     .app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cab" "ec" "graf" "op"; }
@@ -200,6 +219,7 @@
         <button id="preset-cancelar" type="button" class="secundario">Cancelar</button>
       </div>
       <p id="preset-aviso" class="preset-aviso" role="status"></p>
+      <p id="nota-ejemplo" class="nota-ejemplo" hidden></p>
     </div>
     <label class="fz" for="ec">F<span>(</span>z<span>) =</span></label>
     <textarea id="ec" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" placeholder="p. ej. wp(z/(1-z))"></textarea>
@@ -213,6 +233,7 @@
       <ul>
         <li><code>*</code> para multiplicar (también vale <code>2z</code>) y <code>^</code> o <code>**</code> para potencias.</li>
         <li><code>wp(z)</code>, <code>p(z)</code> o <code>℘(z)</code>: la ℘ de Weierstrass con los g2 y g3 de abajo.</li>
+        <li><code>dwp(z)</code>: la derivada ℘′(z).</li>
         <li><code>R(z)</code>: la función racional definida abajo.</li>
         <li><code>sin cos tan cot exp sinh cosh tanh sqrt log abs conj Re Im</code>, también con mayúscula inicial (<code>Sin</code>, <code>Exp</code>…).</li>
         <li><code>I</code>, <code>i</code> o <code>1j</code> para la unidad imaginaria; <code>pi</code> y <code>e</code>.</li>
@@ -221,7 +242,17 @@
   </section>
 
   <section class="grafica" aria-label="Gráfica">
-    <div id="caja"><canvas id="lienzo" role="img" aria-label="Gráfica del campo vectorial"></canvas></div>
+    <div class="cabeza-grafica">
+      <div class="segmentado" role="radiogroup" aria-label="Vista">
+        <input type="radio" name="modo" id="m-plano" value="plano" checked><label for="m-plano">Plano</label>
+        <input type="radio" name="modo" id="m-toro" value="toro"><label for="m-toro">Toro</label>
+      </div>
+    </div>
+    <div id="caja">
+      <canvas id="lienzo" role="img" aria-label="Gráfica del campo vectorial"></canvas>
+      <canvas id="lienzo3d" role="img" aria-label="Campo vectorial sobre el toro" hidden></canvas>
+    </div>
+    <div id="leyenda-toro" class="leyenda-toro" hidden></div>
     <div class="barra">
       <output id="lectura" aria-live="off"></output>
       <div class="acciones">
@@ -233,7 +264,7 @@
         <span id="aviso" role="status"></span>
       </div>
     </div>
-    <p class="pista">Acerca con la rueda del ratón o con + y −; arrastra para moverte. El enlace guarda la ecuación y todas las opciones.</p>
+    <p id="pista" class="pista">Acerca con la rueda del ratón o con + y −; arrastra para moverte. El enlace guarda la ecuación y todas las opciones.</p>
   </section>
 
   <section class="opciones" aria-label="Opciones">
@@ -250,7 +281,16 @@
       <div class="campo"><label for="polos">Polos, separados por comas</label><input id="polos" type="text" value="" placeholder="ninguno" spellcheck="false"></div>
       <div class="campo"><label for="cte">Constante c</label><input id="cte" type="text" value="1" spellcheck="false"></div>
     </fieldset>
-    <fieldset>
+    <fieldset id="fs-toro" hidden>
+      <legend>Toro</legend>
+      <div class="deslizador"><label for="rr">Grosor del tubo (r / R)</label><input id="rr" type="range" min="0.2" max="0.6" step="0.01" value="0.42"><output id="rr-v" for="rr"></output></div>
+      <div class="casillas">
+        <label><input id="swap" type="checkbox"> Intercambiar periodos</label>
+        <label><input id="marcas" type="checkbox" checked> Marcar ceros y polos</label>
+      </div>
+      <p class="nota">Solo para funciones con los periodos de ℘, de la forma G(℘(z), ℘′(z)).</p>
+    </fieldset>
+    <fieldset id="fs-ventana">
       <legend>Ventana</legend>
       <div class="par">
         <div class="campo"><label for="x0">x mín</label><input id="x0" type="number" step="any"></div>
@@ -272,6 +312,7 @@
       <div class="casillas">
         <label><input id="fondo" type="checkbox"> |F| de fondo</label>
         <label><input id="conj" type="checkbox"> Conjugado</label>
+        <label><input id="paral" type="checkbox"> Paralelogramo fundamental</label>
       </div>
     </fieldset>
   </section>
@@ -349,6 +390,7 @@ for (const k of Object.keys(FUNCIONES)) {          // alias Sin, Cos, Exp, Sqrt�
 }
 const CONSTANTES = { I: IU, i: IU, pi: C(Math.PI, 0), Pi: C(Math.PI, 0), e: C(Math.E, 0) };
 const NOMBRES_WP = ["wp", "p", "P", "\u2118"];
+const NOMBRES_DWP = ["dwp", "dp"];
 
 /* ---------------------------- analizador ---------------------------- */
 function tokenizar(s) {
@@ -563,6 +605,7 @@ class WeierstrassP {
     this.raices = raicesCubica(mulr(g2, -0.25), mulr(g3, -0.25));
     this.buscarPeriodos();
     this.fn = z => this.valor(z);
+    this.dfn = z => this.derivada(z);
   }
 
   buscarPeriodos() {
@@ -634,6 +677,15 @@ class WeierstrassP {
     return (cabs(sub(c2, mulr(this.g2, 1 / 20))) + cabs(sub(c4, mulr(this.g3, 1 / 28)))) / escala;
   }
 
+  // ℘′(z): la raíz de 4℘³ − g2℘ − g3 con el signo que da una diferencia central
+  derivada(z) {
+    const P = this.valor(z);
+    const r = csqrt(sub(sub(mulr(cpowi(P, 3), 4), mul(this.g2, P)), this.g3));
+    const h = 1e-4 * cabs(this.omega1);
+    const d = mulr(sub(this.valor(add(z, C(h, 0))), this.valor(sub(z, C(h, 0)))), 1 / (2 * h));
+    return cabs(sub(r, d)) <= cabs(add(r, d)) ? r : neg(r);
+  }
+
   valor(z) {
     const d = this.dosW1, tau = this.tau;
     const den = d.re * d.re + d.im * d.im;
@@ -674,12 +726,13 @@ function construirCampo(expr, opciones, cacheWP) {
   const usados = nombresUsados(arbol);
   const funciones = Object.assign({}, FUNCIONES);
   let wp = null;
-  if (NOMBRES_WP.some(n => usados.has(n))) {
+  if (NOMBRES_WP.some(n => usados.has(n)) || NOMBRES_DWP.some(n => usados.has(n))) {
     const g2 = numero(opciones.g2, "g2"), g3 = numero(opciones.g3, "g3");
     const clave = `${g2.re},${g2.im},${g3.re},${g3.im}`;
     wp = cacheWP.get(clave);
     if (!wp) { wp = new WeierstrassP(g2, g3); cacheWP.set(clave, wp); }
     for (const n of NOMBRES_WP) funciones[n] = wp.fn;
+    for (const n of NOMBRES_DWP) funciones[n] = wp.dfn;
   }
   if (usados.has("R")) {
     funciones.R = racional(lista(opciones.ceros, "ceros"), lista(opciones.polos, "polos"),
@@ -692,6 +745,7 @@ function construirCampo(expr, opciones, cacheWP) {
 if (typeof module !== "undefined") module.exports = { C, analizar, compilar, construirCampo, WeierstrassP, numero, FUNCIONES };
 
 </script>
+<script src="ejemplos.js"></script>
 <script>
 /* ======================================================================
    Graficación (líneas de flujo al estilo StreamPlot, flechas, |F| de
@@ -700,23 +754,44 @@ if (typeof module !== "undefined") module.exports = { C, analizar, compilar, con
 (function () {
   const $ = id => document.getElementById(id);
 
-  const EJEMPLOS = [
-    ["℘(z/(1−z))", "wp(z/(1-z))"],
-    ["i·R(℘(z)),  R = (z−1)(z−2)(z−i)", "I*R(wp(z))"],
-    ["℘(z)", "wp(z)"],
-    ["1/℘(z)", "1/wp(z)"],
-    ["℘(√z)", "wp(sqrt(z))"],
-    ["(℘³ − 1)℘", "(wp(z)^3-1)*wp(z)"],
-    ["i z", "I*z"],
-    ["sin z", "sin(z)"],
-    ["sin(iz)·sin z", "sin(I*z)*sin(z)"],
-    ["i·sin(z + sin z)", "I*sin(z+sin(z))"],
-    ["R(sin z)", "R(sin(z))"],
-    ["tan(R(z))", "tan(R(z))"],
-  ];
-  const DEF = { f: "wp(z/(1-z))", g2: "1", g3: "1j", ceros: "1, 2, 1j", polos: "", c: "1",
+  // Los ejemplos viven en ejemplos.js (junto a este archivo), que define window.EJEMPLOS.
+  // Cada uno guarda todo lo que determina el campo: la expresión, g2 y g3 de ℘ y los
+  // ceros, polos y constante de R. Los campos que falten toman PARAM_BASE.
+  const PARAM_BASE = { g2: "1", g3: "1j", ceros: "1, 2, 1j", polos: "", c: "1" };
+  const RESPALDO = [{ nombre: "℘(z)", f: "wp(z)" }];
+  let avisoEjemplos = "";
+  const EJEMPLOS = (() => {
+    const crudos = window.EJEMPLOS;
+    if (!Array.isArray(crudos)) {
+      avisoEjemplos = "No se pudo leer ejemplos.js";
+      console.warn("ejemplos.js no se encontró o tiene un error de sintaxis; se usa solo ℘(z).");
+      return RESPALDO.map(e => ({ nombre: e.nombre, o: { ...PARAM_BASE, f: e.f } }));
+    }
+    const lista = [];
+    crudos.forEach((e, k) => {
+      if (!e || typeof e.nombre !== "string" || typeof e.f !== "string" || !e.nombre.trim() || !e.f.trim()) {
+        console.warn(`ejemplos.js: el ejemplo número ${k + 1} no tiene «nombre» y «f»; se omite.`, e);
+        avisoEjemplos = "Algún ejemplo de ejemplos.js está incompleto";
+        return;
+      }
+      const o = { ...PARAM_BASE, f: e.f };
+      for (const c of ["g2", "g3", "ceros", "polos", "c"]) if (e[c] !== undefined && e[c] !== null) o[c] = String(e[c]);
+      for (const c of ["x0", "x1", "y0", "y1"]) if (e[c] !== undefined) o[c] = Number(e[c]);
+      if (typeof e.fondo === "boolean") o.fondo = e.fondo;
+      if (["stream", "vector", "ambos"].includes(e.tipo)) o.tipo = e.tipo;
+      if (typeof e.nota === "string" && e.nota.trim()) o.nota = e.nota.trim();
+      lista.push({ nombre: e.nombre, o });
+    });
+    if (!lista.length) {
+      avisoEjemplos = "ejemplos.js no tiene ejemplos válidos";
+      return RESPALDO.map(e => ({ nombre: e.nombre, o: { ...PARAM_BASE, f: e.f } }));
+    }
+    return lista;
+  })();
+  const DEF = { ...EJEMPLOS[0].o,       // al abrir la página se carga el primer ejemplo
                 x0: -3, x1: 3, y0: -3, y1: 3, tipo: "stream", dens: 1.6, res: 400, fl: 25,
-                fondo: false, conj: false };
+                fondo: false, conj: false, modo: "plano", rr: 0.42, swap: false, marcas: true, paral: false };
+  for (const k of ["x0", "x1", "y0", "y1"]) if (Number.isFinite(EJEMPLOS[0].o[k])) DEF[k] = EJEMPLOS[0].o[k];
 
   /* ------------------------------ colores ------------------------------ */
   const VIRIDIS = [[68, 1, 84], [72, 40, 120], [62, 73, 137], [49, 104, 142], [38, 130, 142],
@@ -1015,6 +1090,18 @@ if (typeof module !== "undefined") module.exports = { C, analizar, compilar, con
       ctx.beginPath(); ctx.rect(g.ox, g.oy, g.pw, g.ph); ctx.clip();
       const a = res.lim;
       ctx.drawImage(capa.cv, X(a.x0), Y(a.y1), X(a.x1) - X(a.x0), Y(a.y0) - Y(a.y1));
+      if (res.paral) {
+        const { a: pa, b: pb } = res.paral;
+        const P = (s, t) => [X(pa.re * s + pb.re * t), Y(pa.im * s + pb.im * t)];
+        const lado = (p, q, color, guion) => {
+          ctx.strokeStyle = color; ctx.setLineDash(guion);
+          ctx.beginPath(); ctx.moveTo(...p); ctx.lineTo(...q); ctx.stroke();
+        };
+        ctx.lineWidth = 2.5;
+        lado(P(0, 0), P(1, 0), TEAL, []); lado(P(0, 1), P(1, 1), TEAL, []);
+        lado(P(0, 0), P(0, 1), MORADO, [8, 5]); lado(P(1, 0), P(1, 1), MORADO, [8, 5]);
+        ctx.setLineDash([]);
+      }
       ctx.restore();
     }
 
@@ -1089,7 +1176,501 @@ if (typeof module !== "undefined") module.exports = { C, analizar, compilar, con
   function pedirDibujo() {
     if (pendiente) return;
     pendiente = true;
-    requestAnimationFrame(() => { pendiente = false; dibujar(); });
+    requestAnimationFrame(() => { pendiente = false; if (modoToro()) renderToro(); else dibujar(); });
+  }
+
+  /* ------------------------------ toro ------------------------------
+     Campos con los periodos de ℘ vistos sobre el toro C/Λ encajado en R³.
+     z = a·s + b·t con (s, t) ∈ [0, 1)², θ = 2πs (vuelta larga), φ = 2πt.
+     ------------------------------------------------------------------ */
+  const lienzo3d = $("lienzo3d");
+  const modoToro = () => document.querySelector('input[name="modo"]:checked').value === "toro";
+  const TEAL = "#1D9E75", MORADO = "#7F77DD", COLOR_CERO = "#1f6e4e", COLOR_POLO = "#a3202e";
+  const URL_THREE = "https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js";
+  const DIST0 = 10.5;
+  let T3 = null, cargaThree = null, resToro = null;
+
+  function cargarThree() {
+    if (window.THREE) return Promise.resolve();
+    if (!cargaThree) cargaThree = new Promise((ok, mal) => {
+      const s = document.createElement("script");
+      s.src = URL_THREE;
+      s.onload = () => ok();
+      s.onerror = () => { cargaThree = null; s.remove(); mal(new Error("no se pudo cargar el visor 3D (Three.js). Revisa tu conexión.")); };
+      document.head.appendChild(s);
+    });
+    return cargaThree;
+  }
+
+  // a: periodo de la vuelta larga, b: el de la vuelta corta (orientación positiva)
+  function baseToro(wp, intercambiar) {
+    const p1 = mulr(wp.omega1, 2), p3 = mulr(wp.omega3, 2);
+    let a = p1, na = "2ω₁", b = p3, nb = "2ω₃";
+    if (cabs(p3) > cabs(p1) * (1 + 1e-9)) { a = p3; na = "2ω₃"; b = p1; nb = "2ω₁"; }
+    if (intercambiar) { [a, b] = [b, a]; [na, nb] = [nb, na]; }
+    if (div(b, a).im < 0) { b = neg(b); nb = "−" + nb; }
+    return { a, b, na, nb };
+  }
+
+  function revisarPeriodicidad(F, a, b) {
+    let buenos = 0;
+    for (let k = 0; k < 16; k++) {
+      const s = (k * 0.6180339887 + 0.137) % 1, t = (k * 0.7548776662 + 0.311) % 1;
+      const z = add(mulr(a, s), mulr(b, t));
+      const f0 = F(z), f1 = F(add(z, a)), f2 = F(add(z, b));
+      if (![f0, f1, f2].every(w => Number.isFinite(w.re) && Number.isFinite(w.im))) continue;
+      const tol = 1e-6 * Math.max(1, cabs(f0));
+      if (cabs(sub(f1, f0)) > tol || cabs(sub(f2, f0)) > tol) return false;
+      buenos++;
+    }
+    return buenos >= 4;
+  }
+
+  const modn = (x, n) => { const r = ((x % n) + n) % n; return r >= n ? 0 : r; };
+
+  // líneas de flujo en coordenadas de índice periódicas: x ∈ [0, ns), y ∈ [0, nt)
+  function lineasToro(U, V, M, ns, nt, densidad, norma) {
+    const mx = Math.max(8, Math.round(56 * densidad)), my = Math.max(4, Math.round(mx * nt / ns));
+    const cx = ns / mx, cy = nt / my, h = 0.3 * Math.min(cx, cy);
+    const maxPasos = Math.ceil(8 * (ns + nt) / h);
+    const ocupado = new Uint8Array(mx * my);
+    const celda = (x, y) => Math.min(my - 1, Math.floor(modn(y, nt) / cy)) * mx + Math.min(mx - 1, Math.floor(modn(x, ns) / cx));
+    const dir = (x, y) => {
+      const gx = modn(x - 0.5, ns), gy = modn(y - 0.5, nt);
+      const i0 = Math.min(ns - 1, Math.floor(gx)), j0 = Math.min(nt - 1, Math.floor(gy));
+      const fx = gx - i0, fy = gy - j0, i1 = (i0 + 1) % ns, j1 = (j0 + 1) % nt;
+      const k00 = j0 * ns + i0, k10 = j0 * ns + i1, k01 = j1 * ns + i0, k11 = j1 * ns + i1;
+      const a = (1 - fx) * (1 - fy), b = fx * (1 - fy), c = (1 - fx) * fy, d = fx * fy;
+      const u = a * U[k00] + b * U[k10] + c * U[k01] + d * U[k11];
+      const v = a * V[k00] + b * V[k10] + c * V[k01] + d * V[k11];
+      const m = Math.hypot(u, v);
+      return m > 1e-3 ? [u / m, v / m] : null;
+    };
+    const colorEn = (x, y) => {
+      const i = Math.min(ns - 1, Math.round(modn(x - 0.5, ns))) % ns, j = Math.min(nt - 1, Math.round(modn(y - 0.5, nt))) % nt;
+      return bin(tColor(norma, M[j * ns + i]));
+    };
+    function trazar(xs, ys, s, traj) {
+      const pts = [];
+      let x = xs, y = ys, cel = celda(x, y), previa = null;
+      for (let it = 0; it < maxPasos; it++) {
+        const d1 = dir(x, y); if (!d1) break;
+        const d2 = dir(x + s * d1[0] * h * 0.5, y + s * d1[1] * h * 0.5); if (!d2) break;
+        if (previa && d2[0] * previa[0] + d2[1] * previa[1] < 0) break;
+        const nx = x + s * d2[0] * h, ny = y + s * d2[1] * h;
+        const c = celda(nx, ny);
+        if (c !== cel) { if (ocupado[c]) break; ocupado[c] = 1; traj.push(c); cel = c; }
+        x = nx; y = ny; pts.push(x, y); previa = d2;
+      }
+      return pts;
+    }
+    const lineas = [], minPuntos = Math.ceil(0.05 * ns / h);
+    for (let j = 0; j < my; j++) for (let i = 0; i < mx; i++) {
+      const k = j * mx + i;
+      if (ocupado[k]) continue;
+      const xs = (i + 0.5) * cx, ys = (j + 0.5) * cy;
+      if (!dir(xs, ys)) continue;
+      ocupado[k] = 1;
+      const traj = [k];
+      const atras = trazar(xs, ys, -1, traj), adelante = trazar(xs, ys, 1, traj);
+      const np = atras.length / 2 + 1 + adelante.length / 2;
+      if (np < minPuntos) { for (const c of traj) ocupado[c] = 0; continue; }
+      const p = new Float64Array(np * 2);
+      let q = 0;
+      for (let t = atras.length - 2; t >= 0; t -= 2) { p[q++] = atras[t]; p[q++] = atras[t + 1]; }
+      p[q++] = xs; p[q++] = ys;
+      for (let t = 0; t < adelante.length; t++) p[q++] = adelante[t];
+      const col = new Uint8Array(np);
+      for (let t = 0; t < np; t++) col[t] = colorEn(p[2 * t], p[2 * t + 1]);
+      lineas.push({ p, col });
+    }
+    return lineas;
+  }
+
+  // ceros y polos del campo: número de vueltas del campo alrededor de cada celda
+  function singularidades(F, conj, base, ns, nt, WR, WI) {
+    const TAU = 2 * Math.PI;
+    const dif = (p, q) => { let d = q - p; while (d > Math.PI) d -= TAU; while (d <= -Math.PI) d += TAU; return d; };
+    const ang = new Float64Array(ns * nt);
+    for (let k = 0; k < ang.length; k++)
+      ang[k] = Number.isFinite(WR[k]) && Number.isFinite(WI[k]) && (WR[k] || WI[k]) ? Math.atan2(WI[k], WR[k]) : NaN;
+    const cand = [];
+    for (let j = 0; j < nt; j++) for (let i = 0; i < ns; i++) {
+      const i1 = (i + 1) % ns, j1 = (j + 1) % nt;
+      const a0 = ang[j * ns + i], a1 = ang[j * ns + i1], a2 = ang[j1 * ns + i1], a3 = ang[j1 * ns + i];
+      if (Number.isNaN(a0 + a1 + a2 + a3)) continue;
+      const d = [dif(a0, a1), dif(a1, a2), dif(a2, a3), dif(a3, a0)];
+      const n = Math.round((d[0] + d[1] + d[2] + d[3]) / TAU);
+      // un giro grande entre esquinas vecinas también es sospechoso (p. ej. un polo doble justo al centro)
+      if (n || d.some(x => Math.abs(x) > 1.5)) cand.push({ i, j, n });
+    }
+    if (cand.length > 3000) return { demasiados: true, lista: [] };
+    const { a, b } = base, P = 24;
+    const angulo = (s, t) => {
+      const w = F(C(a.re * s + b.re * t, a.im * s + b.im * t));
+      return Math.atan2(conj ? -w.im : w.im, w.re);
+    };
+    const lista = [];
+    for (const c of cand) {
+      const s0 = (c.i + 0.5) / ns, s1 = (c.i + 1.5) / ns, t0 = (c.j + 0.5) / nt, t1 = (c.j + 1.5) / nt;
+      const esquinas = [[s0, t0], [s1, t0], [s1, t1], [s0, t1], [s0, t0]];
+      let total = 0, prev = angulo(s0, t0), ok = Number.isFinite(prev);
+      for (let e = 0; e < 4 && ok; e++) {
+        const [sa, ta] = esquinas[e], [sb, tb] = esquinas[e + 1];
+        for (let k = 1; k <= P; k++) {
+          const f = k / P, an = angulo(sa + (sb - sa) * f, ta + (tb - ta) * f);
+          if (!Number.isFinite(an)) { ok = false; break; }
+          total += dif(prev, an); prev = an;
+        }
+      }
+      const n = ok ? Math.round(total / TAU) : c.n;
+      if (!n) continue;
+      const nF = conj ? -n : n;            // vueltas de F: + cero, − polo
+      lista.push({ s: modn((s0 + s1) / 2, 1), t: modn((t0 + t1) / 2, 1), indice: n, tipo: nF > 0 ? "cero" : "polo" });
+    }
+    return { demasiados: false, lista };
+  }
+
+  function calcularToroTodo(F, o, base) {
+    const ns = o.res, nt = Math.max(24, Math.round(o.res * o.rr));
+    const { a, b } = base, det = a.re * b.im - b.re * a.im, n = ns * nt;
+    const U = new Float32Array(n), V = new Float32Array(n), M = new Float64Array(n);
+    const WR = new Float64Array(n), WI = new Float64Array(n);
+    const enIndices = (u, v) => [ns * (b.im * u - b.re * v) / det, nt * (-a.im * u + a.re * v) / det];
+    for (let j = 0; j < nt; j++) {
+      const t = (j + 0.5) / nt;
+      for (let i = 0; i < ns; i++) {
+        const s = (i + 0.5) / ns, k = j * ns + i;
+        const w = F(C(a.re * s + b.re * t, a.im * s + b.im * t));
+        const u = w.re, v = o.conj ? -w.im : w.im, m = Math.hypot(u, v);
+        WR[k] = u; WI[k] = v;
+        if (!Number.isFinite(m) || m === 0) { M[k] = NaN; continue; }
+        const [gx, gy] = enIndices(u, v), gm = Math.hypot(gx, gy);
+        U[k] = gx / gm; V[k] = gy / gm; M[k] = m;
+      }
+    }
+    const norma = normalizacion(M);
+    const TW = 2048, TH = Math.max(256, Math.round(2048 * o.rr));
+    const r = { ns, nt, TW, TH, base, norma, rr: o.rr, expr: o.f.trim() };
+    if (o.fondo && norma) {
+      const t = new Float32Array(n);
+      for (let k = 0; k < n; k++) t[k] = Number.isFinite(M[k]) ? tColor(norma, M[k]) : NaN;
+      r.fondo = t;
+    }
+    if (o.tipo !== "vector") r.lineas = lineasToro(U, V, M, ns, nt, o.dens, norma);
+    if (o.tipo !== "stream") {
+      const fs = o.fl, ft = Math.max(4, Math.round(o.fl * o.rr)), flechas = [];
+      for (let jt = 0; jt < ft; jt++) for (let is = 0; is < fs; is++) {
+        const s = (is + 0.5) / fs, t = (jt + 0.5) / ft;
+        const w = F(C(a.re * s + b.re * t, a.im * s + b.im * t));
+        const u = w.re, v = o.conj ? -w.im : w.im, m = Math.hypot(u, v);
+        if (!Number.isFinite(m) || m === 0) continue;
+        const [dx, dy] = enIndices(u, v);
+        flechas.push({ x: s * ns, y: t * nt, dx, dy, m });
+      }
+      r.vect = { flechas, norma: normalizacion(Float64Array.from(flechas, f => f.m)), L: 0.85 * TW / fs };
+    }
+    r.normaBarra = o.tipo === "vector" ? r.vect.norma : norma;
+    r.sing = singularidades(F, o.conj, base, ns, nt, WR, WI);
+    return r;
+  }
+
+  function trazarPieza(c, p, col, k0, k1, ox, oy, sx, sy) {
+    if (k1 <= k0) return;
+    const X = k => (p[2 * k] - ox) * sx, Y = k => (p[2 * k + 1] - oy) * sy;
+    let b = col[k0];
+    c.beginPath(); c.moveTo(X(k0), Y(k0));
+    for (let k = k0 + 1; k <= k1; k++) {
+      c.lineTo(X(k), Y(k));
+      if (col[k] !== b || k === k1) { c.strokeStyle = PALETA[b]; c.stroke(); b = col[k]; c.beginPath(); c.moveTo(X(k), Y(k)); }
+    }
+  }
+
+  function flecha(c, cx, cy, dx, dy, L, sw, color) {
+    const hl = Math.min(5 * sw, 0.45 * L), hw = 1.6 * sw, px = -dy, py = dx;
+    const tx = cx - dx * L / 2, ty = cy - dy * L / 2, hx = cx + dx * L / 2, hy = cy + dy * L / 2;
+    const nx = hx - dx * hl, ny = hy - dy * hl;
+    c.beginPath();
+    c.moveTo(tx + px * sw / 2, ty + py * sw / 2); c.lineTo(nx + px * sw / 2, ny + py * sw / 2);
+    c.lineTo(nx + px * hw, ny + py * hw); c.lineTo(hx, hy); c.lineTo(nx - px * hw, ny - py * hw);
+    c.lineTo(nx - px * sw / 2, ny - py * sw / 2); c.lineTo(tx - px * sw / 2, ty - py * sw / 2);
+    c.closePath(); c.fillStyle = color; c.fill();
+  }
+
+  // textura (s, t) → lienzo TW × TH: fila y = t·TH, columna x = s·TW
+  function pintarTextura(r) {
+    const { ns, nt, TW, TH } = r, sx = TW / ns, sy = TH / nt;
+    const cv = document.createElement("canvas"); cv.width = TW; cv.height = TH;
+    const c = cv.getContext("2d");
+    c.fillStyle = "#e4e9ed"; c.fillRect(0, 0, TW, TH);
+    if (r.fondo) {
+      const img = document.createElement("canvas"); img.width = ns; img.height = nt;
+      const ic = img.getContext("2d"), data = ic.createImageData(ns, nt);
+      for (let k = 0; k < ns * nt; k++) {
+        const v = r.fondo[k], o = k * 4;
+        data.data[o] = 22; data.data[o + 1] = 32; data.data[o + 2] = 42;
+        data.data[o + 3] = Number.isNaN(v) ? 0 : Math.round(0.35 * 255 * v);
+      }
+      ic.putImageData(data, 0, 0);
+      c.imageSmoothingEnabled = true; c.drawImage(img, 0, 0, TW, TH);
+    }
+    if (r.lineas) {
+      c.lineWidth = 3.4; c.lineJoin = "round"; c.lineCap = "round";
+      for (const { p, col } of r.lineas) {
+        const np = col.length;
+        const casilla = k => [Math.floor(p[2 * k] / ns), Math.floor(p[2 * k + 1] / nt)];
+        let [tx, ty] = casilla(0), desde = 0;
+        for (let k = 1; k < np; k++) {          // se corta en las costuras, con un punto de traslape
+          const [ux, uy] = casilla(k);
+          if (ux !== tx || uy !== ty) {
+            trazarPieza(c, p, col, desde, k, tx * ns, ty * nt, sx, sy);
+            tx = ux; ty = uy; desde = k - 1;
+          }
+        }
+        trazarPieza(c, p, col, desde, np - 1, tx * ns, ty * nt, sx, sy);
+        const m = Math.floor(np / 2), m2 = Math.min(np - 1, m + 1), m1 = m2 - 1;
+        if (m1 >= 0 && m2 > m1) {
+          let dx = (p[2 * m2] - p[2 * m1]) * sx, dy = (p[2 * m2 + 1] - p[2 * m1 + 1]) * sy;
+          const d = Math.hypot(dx, dy);
+          if (d > 0) {
+            dx /= d; dy /= d;
+            const ax = modn(p[2 * m], ns) * sx, ay = modn(p[2 * m + 1], nt) * sy;
+            c.beginPath();
+            c.moveTo(ax + dx * 13, ay + dy * 13);
+            c.lineTo(ax - dx * 10 - dy * 9.5, ay - dy * 10 + dx * 9.5);
+            c.lineTo(ax - dx * 10 + dy * 9.5, ay - dy * 10 - dx * 9.5);
+            c.closePath(); c.fillStyle = PALETA[col[m]]; c.fill();
+          }
+        }
+      }
+    }
+    if (r.vect) {
+      const { flechas, norma, L } = r.vect;
+      for (const f of flechas) {
+        let dx = f.dx * sx, dy = f.dy * sy;
+        const d = Math.hypot(dx, dy); if (!d) continue;
+        flecha(c, f.x * sx, f.y * sy, dx / d, dy / d, L, 3, PALETA[bin(tColor(norma, f.m))]);
+      }
+    }
+    // ciclos generadores: t = 0 (vuelta larga, a) y s = 0 (vuelta corta, b)
+    c.lineWidth = 5; c.strokeStyle = TEAL;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(TW, 0); c.moveTo(0, TH); c.lineTo(TW, TH); c.stroke();
+    c.strokeStyle = MORADO; c.setLineDash([18, 12]);
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(0, TH); c.moveTo(TW, 0); c.lineTo(TW, TH); c.stroke();
+    c.setLineDash([]);
+    return cv;
+  }
+
+  function puntoToro(s, t, rr, extra = 0) {
+    const R = 2, r = 2 * rr + extra, th = 2 * Math.PI * s, ph = 2 * Math.PI * t, rho = R + r * Math.cos(ph);
+    return [rho * Math.cos(th), rho * Math.sin(th), r * Math.sin(ph)];
+  }
+  function geometriaToro(THREE, rr) {
+    const S = 320, T = 128, pos = [], nor = [], uv = [], idx = [];
+    for (let j = 0; j <= T; j++) for (let i = 0; i <= S; i++) {
+      const s = i / S, t = j / T, th = 2 * Math.PI * s, ph = 2 * Math.PI * t;
+      pos.push(...puntoToro(s, t, rr));
+      nor.push(Math.cos(ph) * Math.cos(th), Math.cos(ph) * Math.sin(th), Math.sin(ph));
+      uv.push(s, t);
+    }
+    for (let j = 0; j < T; j++) for (let i = 0; i < S; i++) {
+      const a = j * (S + 1) + i, b = a + 1, c = a + S + 1, d = c + 1;
+      idx.push(a, b, c, b, d, c);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setIndex(idx);
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    return g;
+  }
+
+  function prepararEscena() {
+    if (T3) return T3;
+    const THREE = window.THREE;
+    const renderer = new THREE.WebGLRenderer({ canvas: lienzo3d, antialias: true, preserveDrawingBuffer: true });
+    renderer.setClearColor(0xeef1f4, 1);
+    const scene = new THREE.Scene();
+    const camara = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+    scene.add(new THREE.AmbientLight(0xffffff, 1.7));
+    const luz = new THREE.DirectionalLight(0xffffff, 2.1); luz.position.set(2, 3, 5); scene.add(luz);
+    const grupo = new THREE.Group(); scene.add(grupo);
+    const material = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const malla = new THREE.Mesh(new THREE.BufferGeometry(), material); grupo.add(malla);
+    const marcas = new THREE.Group(); grupo.add(marcas);
+    T3 = { THREE, renderer, scene, camara, grupo, malla, material, marcas, rr: null, dist: DIST0,
+           ray: new THREE.Raycaster(), textura: null };
+    reiniciarToro();
+    return T3;
+  }
+  function reiniciarToro() {
+    if (!T3) return;
+    T3.grupo.quaternion.setFromAxisAngle(new T3.THREE.Vector3(1, 0, 0), -1.05);
+    T3.dist = DIST0;
+  }
+
+  function etiquetaSprite(THREE, texto, color) {
+    const cv = document.createElement("canvas"); cv.width = 128; cv.height = 64;
+    const c = cv.getContext("2d");
+    c.font = `600 40px ${css("--font-ui")}`; c.textAlign = "center"; c.textBaseline = "middle";
+    c.lineWidth = 8; c.lineJoin = "round"; c.strokeStyle = "rgba(255,255,255,0.92)"; c.strokeText(texto, 64, 34);
+    c.fillStyle = color; c.fillText(texto, 64, 34);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+    sp.scale.set(0.5, 0.25, 1);
+    return sp;
+  }
+
+  function actualizarEscena(r, o) {
+    const t3 = prepararEscena(), THREE = t3.THREE;
+    if (t3.rr !== r.rr) { t3.malla.geometry.dispose(); t3.malla.geometry = geometriaToro(THREE, r.rr); t3.rr = r.rr; }
+    const tex = new THREE.CanvasTexture(pintarTextura(r));
+    tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = false;
+    tex.anisotropy = t3.renderer.capabilities.getMaxAnisotropy();
+    if (t3.textura) t3.textura.dispose();
+    t3.textura = tex; t3.material.map = tex; t3.material.needsUpdate = true;
+    for (const ch of [...t3.marcas.children]) {
+      if (ch.geometry) ch.geometry.dispose();
+      if (ch.material.map) ch.material.map.dispose();
+      ch.material.dispose(); t3.marcas.remove(ch);
+    }
+    if (o.marcas && r.sing.lista.length <= 60) {
+      for (const sg of r.sing.lista) {
+        const color = sg.tipo === "cero" ? COLOR_CERO : COLOR_POLO;
+        const bola = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), new THREE.MeshLambertMaterial({ color }));
+        bola.position.set(...puntoToro(sg.s, sg.t, r.rr, 0.01));
+        t3.marcas.add(bola);
+        const et = etiquetaSprite(THREE, (sg.indice > 0 ? "+" : "−") + Math.abs(sg.indice), color);
+        et.position.set(...puntoToro(sg.s, sg.t, r.rr, 0.2));
+        t3.marcas.add(et);
+      }
+    }
+  }
+
+  const altoToro = () => Math.round(Math.max(260, Math.min(caja.clientWidth * 0.8, window.innerHeight * 0.74)));
+  function renderToro() {
+    if (!T3) return;
+    const w = Math.max(240, caja.clientWidth), h = altoToro();
+    T3.renderer.setPixelRatio(window.devicePixelRatio || 1);
+    const tam = T3.renderer.getSize(new T3.THREE.Vector2());
+    if (tam.x !== w || tam.y !== h) T3.renderer.setSize(w, h);
+    T3.camara.aspect = w / h;
+    T3.camara.position.set(0, 0, T3.dist * Math.max(1, 1.3 / (w / h)));
+    T3.camara.updateProjectionMatrix();
+    T3.renderer.render(T3.scene, T3.camara);
+  }
+
+  function leyendaToro(r) {
+    const n = r.normaBarra, partes = [];
+    if (n) partes.push(`<span class="barra-color">|F| <span class="num">${esc(fmtNum(n.lo))}</span><span class="grad"></span><span class="num">${esc(fmtNum(n.hi))}</span></span>`);
+    partes.push(`<span><span class="ciclo"></span>vuelta larga ${esc(r.base.na)} = ${esc(fmtC(r.base.a))}</span>`);
+    partes.push(`<span><span class="ciclo b"></span>vuelta corta ${esc(r.base.nb)} = ${esc(fmtC(r.base.b))}</span>`);
+    const s = r.sing;
+    if (s.demasiados) partes.push("<span>Hay demasiados ceros y polos para marcarlos a esta resolución.</span>");
+    else {
+      const resumen = tipo => {
+        const l = s.lista.filter(x => x.tipo === tipo);
+        if (!l.length) return "ninguno";
+        const cuenta = new Map();
+        for (const x of l) cuenta.set(x.indice, (cuenta.get(x.indice) || 0) + 1);
+        return [...cuenta].sort((p, q) => q[0] - p[0])
+          .map(([i, k]) => `${k} de índice ${i > 0 ? "+" : "−"}${Math.abs(i)}`).join(", ");
+      };
+      const suma = s.lista.reduce((t, x) => t + x.indice, 0);
+      partes.push(`<span class="marca"><span class="punto cero"></span>Ceros: ${resumen("cero")}</span>`);
+      partes.push(`<span class="marca"><span class="punto polo"></span>Polos: ${resumen("polo")}</span>`);
+      partes.push(`<span>Suma de índices: ${suma === 0 ? "0 = χ(toro)" : String(suma).replace("-", "−")}</span>`);
+    }
+    $("leyenda-toro").innerHTML = partes.join("");
+  }
+
+  async function graficarToro(F, wp, o, gen) {
+    if (!wp) {
+      estado("<b>Error:</b> la vista de toro necesita una función de ℘: escribe una expresión con <code>wp(z)</code> o <code>dwp(z)</code>.", "error");
+      return;
+    }
+    const base = baseToro(wp, o.swap);
+    if (!revisarPeriodicidad(F, base.a, base.b)) {
+      estado(`<b>No se puede llevar al toro:</b> F no tiene los periodos de ℘ (${esc(fmtC(base.a))} y ${esc(fmtC(base.b))}). ` +
+             "Funciona con expresiones de la forma G(℘(z), ℘′(z)), como ℘(z), 1/℘(z) o «Realización p4».", "error");
+      return;
+    }
+    boton.disabled = true;
+    estado(window.THREE ? "Calculando…" : "Cargando el visor 3D…", "calc");
+    try { await cargarThree(); }
+    catch (e) {
+      if (gen === generacion) { estado(`<b>Error:</b> ${esc(e.message)}`, "error"); boton.disabled = false; }
+      return;
+    }
+    if (gen !== generacion) return;
+    estado("Calculando…", "calc");
+    setTimeout(() => {
+      if (gen !== generacion) return;
+      try {
+        const t0 = performance.now();
+        const r = calcularToroTodo(F, o, base);
+        actualizarEscena(r, o);
+        resToro = r; Factual = F;
+        renderToro(); leyendaToro(r);
+        estado(`Listo en ${((performance.now() - t0) / 1000).toFixed(2)} s.`, "ok");
+        guardarURL();
+      } catch (e) {
+        estado(`<b>Error:</b> ${esc(e.message)}`, "error");
+      } finally {
+        if (gen === generacion) boton.disabled = false;
+      }
+    }, 30);
+  }
+
+  // giro con el ratón, rueda para acercar y lectura de valores sobre la superficie
+  let giro = null;
+  lienzo3d.addEventListener("pointerdown", e => {
+    if (!T3 || e.button !== 0) return;
+    giro = { x: e.clientX, y: e.clientY };
+    lienzo3d.setPointerCapture(e.pointerId); lienzo3d.classList.add("arrastrando");
+  });
+  lienzo3d.addEventListener("pointermove", e => {
+    if (!T3) return;
+    if (giro) {
+      const dx = e.clientX - giro.x, dy = e.clientY - giro.y;
+      giro.x = e.clientX; giro.y = e.clientY;
+      const THREE = T3.THREE, q = new THREE.Quaternion();
+      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), dx * 0.008); T3.grupo.quaternion.premultiply(q);
+      q.setFromAxisAngle(new THREE.Vector3(1, 0, 0), dy * 0.008); T3.grupo.quaternion.premultiply(q);
+      pedirDibujo();
+      return;
+    }
+    if (!resToro || !Factual) return;
+    const rect = lienzo3d.getBoundingClientRect();
+    const ndc = new T3.THREE.Vector2((e.clientX - rect.left) / rect.width * 2 - 1, -(e.clientY - rect.top) / rect.height * 2 + 1);
+    T3.ray.setFromCamera(ndc, T3.camara);
+    const hit = T3.ray.intersectObject(T3.malla)[0];
+    if (!hit || !hit.uv) { $("lectura").textContent = ""; return; }
+    const { a, b } = resToro.base, s = hit.uv.x, t = hit.uv.y;
+    const z = C(a.re * s + b.re * t, a.im * s + b.im * t), w = Factual(z);
+    $("lectura").innerHTML = `<span><i>z</i> = ${esc(fmtC(z))}</span><span><i>F</i>(<i>z</i>) = ${esc(fmtC(w))}</span>` +
+      (w ? `<span>|<i>F</i>| = ${esc(fmtC(C(cabs(w), 0)))}</span>` : "");
+  });
+  const soltarGiro = () => { giro = null; lienzo3d.classList.remove("arrastrando"); };
+  lienzo3d.addEventListener("pointerup", soltarGiro);
+  lienzo3d.addEventListener("pointercancel", soltarGiro);
+  lienzo3d.addEventListener("pointerleave", () => { if (!giro) $("lectura").textContent = ""; });
+  lienzo3d.addEventListener("wheel", e => {
+    if (!T3) return;
+    e.preventDefault();
+    const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1);
+    T3.dist = Math.min(30, Math.max(4, T3.dist * Math.exp(Math.sign(dy) * Math.min(Math.abs(dy), 300) * 0.0015)));
+    pedirDibujo();
+  }, { passive: false });
+
+  const PISTA_PLANO = "Acerca con la rueda del ratón o con + y −; arrastra para moverte. El enlace guarda la ecuación y todas las opciones.";
+  const PISTA_TORO = "Arrastra para girar el toro; acerca con la rueda o con + y −. Pasa el cursor sobre la superficie para leer z y F(z).";
+  function aplicarModo() {
+    const toro = modoToro();
+    lienzo.hidden = toro; lienzo3d.hidden = !toro; $("leyenda-toro").hidden = !toro;
+    $("fs-ventana").hidden = toro; $("fs-toro").hidden = !toro;
+    $("pista").textContent = toro ? PISTA_TORO : PISTA_PLANO;
+    $("lectura").textContent = "";
   }
 
   /* ------------------------------ interfaz ------------------------------ */
@@ -1117,6 +1698,8 @@ if (typeof module !== "undefined") module.exports = { C, analizar, compilar, con
       tipo: document.querySelector('input[name="tipo"]:checked').value,
       dens: +$("dens").value, res: +$("res").value, fl: +$("fl").value,
       fondo: $("fondo").checked, conj: $("conj").checked,
+      modo: modoToro() ? "toro" : "plano", rr: +$("rr").value, swap: $("swap").checked,
+      marcas: $("marcas").checked, paral: $("paral").checked,
     };
   }
   const fmtLim = v => String(Number(v.toPrecision(10)));
@@ -1132,6 +1715,7 @@ if (typeof module !== "undefined") module.exports = { C, analizar, compilar, con
     $("dens-v").value = (+$("dens").value).toFixed(1);
     $("res-v").value = $("res").value;
     $("fl-v").value = $("fl").value;
+    $("rr-v").value = (+$("rr").value).toFixed(2);
   }
 
   function guardarURL() {
@@ -1142,6 +1726,11 @@ if (typeof module !== "undefined") module.exports = { C, analizar, compilar, con
     p.set("tipo", o.tipo); p.set("dens", o.dens); p.set("res", o.res); p.set("fl", o.fl);
     if (o.fondo) p.set("fondo", "1");
     if (o.conj) p.set("conj", "1");
+    if (o.paral) p.set("paral", "1");
+    if (o.modo === "toro") p.set("modo", "toro");
+    p.set("rr", o.rr);
+    if (o.swap) p.set("swap", "1");
+    if (!o.marcas) p.set("marcas", "0");
     try { history.replaceState(null, "", "#" + p.toString()); } catch (e) { /* sin historial */ }
   }
   function leerURL() {
@@ -1154,6 +1743,11 @@ if (typeof module !== "undefined") module.exports = { C, analizar, compilar, con
     if (p.has("tipo")) { const r = document.querySelector(`input[name="tipo"][value="${CSS.escape(p.get("tipo"))}"]`); if (r) r.checked = true; }
     $("fondo").checked = p.get("fondo") === "1";
     $("conj").checked = p.get("conj") === "1";
+    $("paral").checked = p.get("paral") === "1";
+    $(p.get("modo") === "toro" ? "m-toro" : "m-plano").checked = true;
+    if (p.has("rr")) $("rr").value = p.get("rr");
+    $("swap").checked = p.get("swap") === "1";
+    $("marcas").checked = p.get("marcas") !== "0";
     const v = ["x0", "x1", "y0", "y1"].map(k => parseFloat(p.get(k)));
     if (v.every(Number.isFinite)) vista = { x0: v[0], x1: v[1], y0: v[2], y1: v[3] };
   }
@@ -1169,6 +1763,7 @@ if (typeof module !== "undefined") module.exports = { C, analizar, compilar, con
       estado(`<b>Error:</b> ${esc(e.message)}`, "error");
       return;
     }
+    if (o.modo === "toro") { graficarToro(F, wp, o, gen); return; }
     estado("Calculando…", "calc");
     boton.disabled = true;
     setTimeout(() => {
@@ -1176,6 +1771,7 @@ if (typeof module !== "undefined") module.exports = { C, analizar, compilar, con
       try {
         const t0 = performance.now();
         res = calcularTodo(F, o, lim);
+        res.paral = o.paral && wp ? baseToro(wp, o.swap) : null;
         Factual = F; capa = null;
         dibujar();
         const s = ((performance.now() - t0) / 1000).toFixed(2);
@@ -1216,8 +1812,12 @@ if (typeof module !== "undefined") module.exports = { C, analizar, compilar, con
   function llenarMenu(seleccion) {
     sel.length = 1;
     const grupoEj = document.createElement("optgroup"); grupoEj.label = "Ejemplos";
-    for (const [nombre, expr] of EJEMPLOS) grupoEj.appendChild(new Option(nombre, "e:" + expr));
+    EJEMPLOS.forEach((ej, k) => grupoEj.appendChild(new Option(ej.nombre, "e:" + k)));
     sel.appendChild(grupoEj);
+    if (avisoEjemplos) {
+      const op = new Option("⚠ " + avisoEjemplos + " (detalles en la consola)", "");
+      op.disabled = true; grupoEj.appendChild(op);
+    }
     if (presets.length) {
       const grupoP = document.createElement("optgroup"); grupoP.label = "Mis presets";
       for (const p of presets) grupoP.appendChild(new Option(p.nombre, "p:" + p.nombre));
@@ -1234,18 +1834,42 @@ if (typeof module !== "undefined") module.exports = { C, analizar, compilar, con
     const r = document.querySelector(`input[name="tipo"][value="${CSS.escape(o.tipo || DEF.tipo)}"]`);
     if (r) r.checked = true;
     $("fondo").checked = !!o.fondo; $("conj").checked = !!o.conj;
+    $("paral").checked = !!o.paral; $("swap").checked = !!o.swap; $("marcas").checked = o.marcas ?? DEF.marcas;
+    $("rr").value = o.rr ?? DEF.rr;
+    $(o.modo === "toro" ? "m-toro" : "m-plano").checked = true;
+    aplicarModo();
     const v = [o.x0, o.x1, o.y0, o.y1].map(Number);
     if (v.every(Number.isFinite)) vista = { x0: v[0], x1: v[1], y0: v[2], y1: v[3] };
     mostrarVista(); mostrarSliders(); graficar();
   }
+  // un ejemplo fija la función y sus parámetros; las opciones de dibujo se quedan como estén
+  function aplicarEjemplo(o) {
+    ec.value = o.f;
+    $("g2").value = o.g2; $("g3").value = o.g3;
+    $("ceros").value = o.ceros; $("polos").value = o.polos; $("cte").value = o.c;
+    const v = [o.x0, o.x1, o.y0, o.y1].map(Number);
+    if (v.every(Number.isFinite)) { vista = { x0: v[0], x1: v[1], y0: v[2], y1: v[3] }; mostrarVista(); }
+    if (o.fondo !== undefined) $("fondo").checked = o.fondo;
+    if (o.tipo) { const r = document.querySelector(`input[name="tipo"][value="${o.tipo}"]`); if (r) r.checked = true; }
+    mostrarNota(o.nota);
+    graficar();
+  }
+  // la nota del ejemplo se muestra mientras la expresión sea la del ejemplo
+  let exprNota = null;
+  function mostrarNota(txt) {
+    const el = $("nota-ejemplo");
+    el.textContent = txt || ""; el.hidden = !txt;
+    exprNota = txt ? ec.value : null;
+  }
+  ec.addEventListener("input", () => { if (exprNota !== null && ec.value !== exprNota) mostrarNota(""); });
 
   sel.addEventListener("change", () => {
     const v = sel.value;
     $("preset-borrar").hidden = !v.startsWith("p:");
-    if (v.startsWith("e:")) { ec.value = v.slice(2); sel.value = ""; graficar(); }
+    if (v.startsWith("e:")) { const ej = EJEMPLOS[+v.slice(2)]; if (ej) aplicarEjemplo(ej.o); }
     else if (v.startsWith("p:")) {
       const p = presets.find(p => p.nombre === v.slice(2));
-      if (p) aplicarPreset(p.o);
+      if (p) { mostrarNota(""); aplicarPreset(p.o); }
     }
   });
 
@@ -1290,13 +1914,14 @@ if (typeof module !== "undefined") module.exports = { C, analizar, compilar, con
 
   boton.addEventListener("click", graficar);
   ec.addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); graficar(); } });
-  for (const id of ["g2", "g3", "ceros", "polos", "cte", "fondo", "conj"]) $(id).addEventListener("change", graficar);
+  for (const id of ["g2", "g3", "ceros", "polos", "cte", "fondo", "conj", "paral", "swap", "marcas"]) $(id).addEventListener("change", graficar);
   for (const id of ["x0", "x1", "y0", "y1"]) $(id).addEventListener("change", () => { vistaDesdeCampos(); graficar(); });
-  for (const id of ["dens", "res", "fl"]) {
+  for (const id of ["dens", "res", "fl", "rr"]) {
     $(id).addEventListener("input", mostrarSliders);
     $(id).addEventListener("change", graficar);
   }
   document.querySelectorAll('input[name="tipo"]').forEach(r => r.addEventListener("change", graficar));
+  document.querySelectorAll('input[name="modo"]').forEach(r => r.addEventListener("change", () => { aplicarModo(); graficar(); }));
 
   function zoom(f, cx, cy) {
     if (cx === undefined) { cx = (vista.x0 + vista.x1) / 2; cy = (vista.y0 + vista.y1) / 2; }
@@ -1304,9 +1929,11 @@ if (typeof module !== "undefined") module.exports = { C, analizar, compilar, con
               y0: cy - (cy - vista.y0) * f, y1: cy + (vista.y1 - cy) * f };
     mostrarVista();
   }
-  $("acercar").addEventListener("click", () => { zoom(0.6); graficar(); });
-  $("alejar").addEventListener("click", () => { zoom(1 / 0.6); graficar(); });
+  const acercarToro = f => { if (T3) { T3.dist = Math.min(30, Math.max(4, T3.dist * f)); renderToro(); } };
+  $("acercar").addEventListener("click", () => { if (modoToro()) acercarToro(0.8); else { zoom(0.6); graficar(); } });
+  $("alejar").addEventListener("click", () => { if (modoToro()) acercarToro(1.25); else { zoom(1 / 0.6); graficar(); } });
   $("inicial").addEventListener("click", () => {
+    if (modoToro()) { reiniciarToro(); renderToro(); return; }
     vista = { x0: DEF.x0, x1: DEF.x1, y0: DEF.y0, y1: DEF.y1 }; mostrarVista(); graficar();
   });
 
@@ -1363,10 +1990,10 @@ if (typeof module !== "undefined") module.exports = { C, analizar, compilar, con
   lienzo.addEventListener("pointerleave", () => { if (!arrastre) $("lectura").textContent = ""; });
 
   $("descargar").addEventListener("click", () => {
-    lienzo.toBlob(b => {
+    (modoToro() ? lienzo3d : lienzo).toBlob(b => {
       if (!b) return;
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(b); a.download = "campo.png";
+      a.href = URL.createObjectURL(b); a.download = modoToro() ? "toro.png" : "campo.png";
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     }, "image/png");
@@ -1383,8 +2010,21 @@ if (typeof module !== "undefined") module.exports = { C, analizar, compilar, con
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(pedirDibujo);
 
   ec.value = DEF.f;
+  $("g2").value = DEF.g2; $("g3").value = DEF.g3;
+  $("ceros").value = DEF.ceros; $("polos").value = DEF.polos; $("cte").value = DEF.c;
+  if (location.hash.length < 2) {
+    sel.value = "e:0";
+    const o0 = EJEMPLOS[0].o;
+    const v0 = [o0.x0, o0.x1, o0.y0, o0.y1].map(Number);
+    if (v0.every(Number.isFinite)) vista = { x0: v0[0], x1: v0[1], y0: v0[2], y1: v0[3] };
+    if (o0.fondo !== undefined) $("fondo").checked = o0.fondo;
+    if (o0.tipo) { const r = document.querySelector(`input[name="tipo"][value="${o0.tipo}"]`); if (r) r.checked = true; }
+    mostrarNota(o0.nota);
+  }
   if (window.innerWidth < 880) document.querySelector("details.ayuda").open = false;
   leerURL();
+  if (location.hash.length >= 2 && ec.value === EJEMPLOS[0].o.f) mostrarNota(EJEMPLOS[0].o.nota);
+  aplicarModo();
   mostrarVista(); mostrarSliders();
   dibujar();
   graficar();
